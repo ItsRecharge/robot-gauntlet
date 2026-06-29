@@ -15,26 +15,54 @@ from __future__ import annotations
 import numpy as np
 
 from battlebot_sim.arena.nhrl import Arena
+from battlebot_sim.config import DEFAULT_CONFIG
+from battlebot_sim.logging_setup import get_logger
 from battlebot_sim.mesh.segment import BotModel
 
-# Per-material contact tuning: (sliding friction, restitution-ish bounce 0..1).
-# Restitution is emulated via solref; we keep it modest and material-flavoured.
-_CONTACT = {
-    "metal": (0.6, 0.2),
-    "plastic": (0.4, 0.1),
-    "composite": (0.5, 0.15),
-}
+logger = get_logger(__name__)
+
+# Per-material contact tuning (sliding friction, restitution-ish bounce 0..1) and
+# gravity now live on ``ContactConfig`` (battlebot_sim/config.py). Restitution is
+# emulated via solref; we keep it modest and material-flavoured.
+_CONTACT = DEFAULT_CONFIG.contact.material_friction_bounce
 
 
 def _fmt(values) -> str:
     return " ".join(f"{float(v):.6g}" for v in np.ravel(values))
 
 
+def _inflate_if_flat(verts: np.ndarray) -> np.ndarray:
+    """Give a set of points a third dimension if it is (near-)planar.
+
+    MuJoCo computes a convex hull for every ``<mesh>`` and *hard-rejects* a flat
+    one — ``ValueError: mesh '...' has coplanar vertices, cannot compute convex
+    hull``. A real bot has plenty of flat plates (armour, brackets) whose convex
+    hull is a planar polygon, so we detect rank-deficiency via the smallest
+    singular value and extrude the points a hair (1% of the part's extent) along
+    the plane normal into a thin box MuJoCo accepts.
+    """
+    if len(verts) < 4:
+        return verts
+    centered = verts - verts.mean(axis=0)
+    sing = np.linalg.svd(centered, compute_uv=False)
+    extent = max(float(np.ptp(verts, axis=0).max()), 1e-9)
+    if sing[-1] >= 1e-6 * extent:          # already genuinely 3D
+        return verts
+    normal = np.linalg.svd(centered, full_matrices=True)[2][-1]   # plane normal
+    thickness = 0.01 * extent
+    return np.vstack([verts + normal * thickness, verts - normal * thickness])
+
+
 def _hull_vertices(part) -> np.ndarray:
-    """Convex-hull vertices for a part, with a degenerate-shape guard."""
+    """Convex-hull vertices for a part, with degenerate- and flat-shape guards."""
     try:
-        verts = np.asarray(part.mesh.convex_hull.vertices, dtype=float)
+        # A flat/sliver part's hull integrates moments that divide by ~0; keep that
+        # internal float noise out of the output (mirrors segment._hull_or_none).
+        with np.errstate(invalid="ignore", divide="ignore"):
+            verts = np.asarray(part.mesh.convex_hull.vertices, dtype=float)
     except Exception:
+        logger.debug("convex hull failed for part %r; using raw vertices",
+                     getattr(part, "name", "?"), exc_info=True)
         verts = np.asarray(part.mesh.vertices, dtype=float)
     if len(verts) < 4:
         # Pad a near-degenerate part into a tiny tetra so MuJoCo accepts it.
@@ -42,13 +70,13 @@ def _hull_vertices(part) -> np.ndarray:
         eps = 1e-3
         verts = np.vstack([c + [eps, 0, 0], c - [eps, 0, 0],
                            c + [0, eps, 0], c + [0, 0, eps]])
-    return verts
+    return _inflate_if_flat(verts)
 
 
 def build_mjcf(
     arena: Arena,
     bot: BotModel,
-    timestep: float = 5e-4,
+    timestep: float = DEFAULT_CONFIG.sim.timestep,
     use_explicit_inertia: bool = True,
 ) -> tuple[str, dict[str, int]]:
     """Return (mjcf_xml, geom_name -> part_index map)."""
@@ -103,7 +131,7 @@ def build_mjcf(
 
     xml = f"""<mujoco model="battlebot">
 {compiler}
-  <option timestep="{timestep}" gravity="0 0 -9.81" integrator="implicitfast"
+  <option timestep="{timestep}" gravity="0 0 {DEFAULT_CONFIG.contact.gravity}" integrator="implicitfast"
           solver="Newton" iterations="50" tolerance="1e-10"
           cone="elliptic" impratio="2">
     <flag multiccd="enable"/>
