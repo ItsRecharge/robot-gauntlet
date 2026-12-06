@@ -40,6 +40,8 @@ class Material:
     ultimate_strength: float  # MPa
     youngs_modulus: float     # GPa
     category: str = "metal"
+    source: str = ""          # datasheet URL the numbers came from
+    note: str = ""            # condition / caveats for those numbers
 
     @property
     def yield_pa(self) -> float:
@@ -65,6 +67,8 @@ class Material:
             ultimate_strength=float(d["ultimate_strength"]),
             youngs_modulus=float(d["youngs_modulus"]),
             category=d.get("category", "metal"),
+            source=d.get("source", ""),
+            note=d.get("note", ""),
         )
 
     def to_dict(self) -> dict:
@@ -75,6 +79,8 @@ class Material:
             "ultimate_strength": self.ultimate_strength,
             "youngs_modulus": self.youngs_modulus,
             "category": self.category,
+            "source": self.source,
+            "note": self.note,
         }
 
 

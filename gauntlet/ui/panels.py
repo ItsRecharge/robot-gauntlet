@@ -133,6 +133,12 @@ class PartsPanel(QtWidgets.QGroupBox):
         """A material picker that shows full names and filters as you type."""
         combo = QtWidgets.QComboBox()
         combo.addItems(self.library.names())
+        # hover a material to see where its numbers came from
+        for i, name in enumerate(self.library.names()):
+            mat = self.library.get(name)
+            tip = "\n".join(t for t in (mat.note, mat.source) if t)
+            if tip:
+                combo.setItemData(i, tip, QtCore.Qt.ItemDataRole.ToolTipRole)
         combo.setEditable(True)
         combo.setInsertPolicy(QtWidgets.QComboBox.InsertPolicy.NoInsert)
         completer = combo.completer()

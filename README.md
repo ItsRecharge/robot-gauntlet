@@ -36,8 +36,9 @@ metric-vs-time graphs, and two damage heatmaps.
    part with its CAD name. An STL is auto-segmented into connected solid parts named
    `part_0`, `part_1`, and so on (chassis, armor, wedge, brace). Or click **Load sample
    bot** to try the whole pipeline right away.
-2. **Assign materials** per part from a library (aluminums, steels, titanium,
-   polycarbonate, UHMW, HDPE, TPU, carbon fiber, all editable). Click parts in the 3D
+2. **Assign materials** per part from a library (aluminums, steels incl. S7 and AR500, titanium,
+   polycarbonate, nylon, UHMW, HDPE, TPU, printed PLA/PETG, carbon fiber, all editable,
+   each with its datasheet source; see [docs/model_assumptions.md](docs/model_assumptions.md)). Click parts in the 3D
    view to select them (Ctrl/Shift to multi-select), then assign a material to the whole
    selection at once. Each part is tinted by its material, so the table doubles as a
    legend. Mass, centre of mass, and inertia are computed and validated against the

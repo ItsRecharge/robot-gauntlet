@@ -92,3 +92,46 @@ Every constant above lives on typed dataclasses in
 [`gauntlet/config.py`](../gauntlet/config.py) with documented defaults,
 overridable via a TOML file (`load_config`). Their influence on the verdict is
 quantified in [uncertainty.md](uncertainty.md).
+
+## Material data sources
+
+Every preset in [`data/materials.json`](../data/materials.json) carries a
+`source` (the datasheet the numbers came from) and a `note` (condition and
+caveats). Hover a material in the picker to see both. Values are typical or
+minimum datasheet values, not design allowables.
+
+| Material | Yield / UTS (MPa) | E (GPa) | Source |
+|---|---|---|---|
+| Aluminum 6061-T6 | 276 / 310 | 68.9 | ASM Aerospace Specification Metals (MatWeb MA6061T6) |
+| Aluminum 7075-T6 | 503 / 572 | 71.7 | ASM Aerospace Specification Metals (MatWeb MA7075T6) |
+| Aluminum 5052-H32 | 193 / 228 | 70.3 | ASM Aerospace Specification Metals (MatWeb MA5052H32) |
+| Mild Steel (A36) | 250 / 400 | 200 | ASTM A36 minimums via SSAB |
+| 4140 Steel (Q&T) | 740 / 930 | 205 | voestalpine 4140 Q&T supply sheet (10-100 mm) |
+| 4140 Steel (normalized) | 655 / 1020 | 205 | MatWeb "AISI 4140, normalized 870C" (Elgin copy) |
+| S7 Tool Steel (55 HRC) | 2034 / 2034 | 200 | Ellwood ExELL S-7 (compressive yield, see below) |
+| AR500 Steel | 1289 / 1703 | 200 | Chapel Steel AR500F typicals |
+| Titanium Ti-6Al-4V | 880 / 950 | 113.8 | ASM Aerospace Specification Metals, Grade 5 annealed |
+| UHMW-PE | 21.0 / 40.0 | 0.83 | Protolabs UHMW-PE sheet |
+| HDPE | 28.3 / 28.3 | 1.76 | Protolabs (King KPC HDPE) sheet |
+| Polycarbonate (Lexan) | 62.1 / 65.5 | 2.38 | SABIC Lexan 9034 sheet datasheet |
+| Nylon 6/6 | 82.7 / 82.7 | 2.93 | Mitsubishi Chemical Nylon 101 |
+| TPU (95A) | 23.7 / 23.7 | 0.067 | UltiMaker TPU 95A TDS v2.01 (printed XY) |
+| PLA (printed) | 51 / 51 | 2.3 | Prusament PLA TDS (printed horizontal) |
+| PETG (printed) | 47 / 47 | 1.5 | Prusament PETG TDS (printed horizontal) |
+| Carbon Fiber (quasi-iso) | 600 / 600 | 70 | typical value, no single datasheet |
+
+Caveats worth knowing:
+
+- **4140 (Q&T)** used to hold 655 / 1020 MPa, which are MatWeb's *normalized*
+  4140 numbers. Those now live under "4140 Steel (normalized)"; the Q&T entry
+  uses the quenched-and-tempered supply condition.
+- **S7** has no published tensile data in the sheets checked, so both yield and
+  ultimate use the 55 HRC compressive yield (295 ksi). Treat S7 margins as
+  optimistic.
+- **3D-printed plastics** are much weaker across layers: TPU breaks at 6.4 MPa
+  and PETG yields at 30 MPa in the Z direction. The presets use the in-plane
+  (horizontal / XY) numbers.
+- Where a sheet gives one tensile value (HDPE, Nylon 6/6, the printed plastics),
+  ultimate is set equal to yield.
+- MatWeb itself could not be read directly when these were checked (it blocks
+  automated access), so the ASM numbers come from ASM's own PDF datasheets.
