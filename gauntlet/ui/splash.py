@@ -1,21 +1,9 @@
-"""Startup splash with a real loading bar, shown while the heavy native
-libraries (NumPy/SciPy/VTK/MuJoCo + the matplotlib font cache) initialise.
-
-PyInstaller's built-in ``Splash()`` is unsupported on macOS, so this is a plain
-Qt widget instead — it renders identically on Windows and Mac and lets us drive
-an actual progress bar from the entry point as each startup phase completes.
-
-Used only by the GUI path in :mod:`gauntlet.__main__`; the headless ``--selftest``
-path never constructs it.
-"""
 from __future__ import annotations
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
 
 class StartupSplash(QtWidgets.QWidget):
-    """Frameless, centered splash: app icon, title, status line, progress bar."""
-
     def __init__(self, icon: QtGui.QIcon) -> None:
         super().__init__(
             None,
@@ -23,16 +11,16 @@ class StartupSplash(QtWidgets.QWidget):
             | QtCore.Qt.WindowType.WindowStaysOnTopHint
             | QtCore.Qt.WindowType.SplashScreen,
         )
-        self.setFixedSize(420, 180)
+        self.setFixedSize(420, 180)  # was 400x160, text got cut off
         self.setStyleSheet("background:#1b1f24; border:1px solid #30363d; border-radius:8px;")
 
-        icon_label = QtWidgets.QLabel()
-        icon_label.setPixmap(icon.pixmap(48, 48))
-        icon_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        ico_lbl = QtWidgets.QLabel()
+        ico_lbl.setPixmap(icon.pixmap(48, 48))
+        ico_lbl.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
 
-        title = QtWidgets.QLabel("Combat-Robot-Gauntlet")
-        title.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("color:#f0f6fc; font-size:18px; font-weight:600; border:none;")
+        ttl = QtWidgets.QLabel("Combat-Robot-Gauntlet")
+        ttl.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        ttl.setStyleSheet("color:#f0f6fc; font-size:18px; font-weight:600; border:none;")
 
         self._status = QtWidgets.QLabel("Starting…")
         self._status.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
@@ -48,34 +36,30 @@ class StartupSplash(QtWidgets.QWidget):
             "QProgressBar::chunk{background:#2f81f7; border-radius:4px;}"
         )
 
-        layout = QtWidgets.QVBoxLayout(self)
-        layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(12)
-        layout.addWidget(icon_label)
-        layout.addWidget(title)
-        layout.addStretch(1)
-        layout.addWidget(self._status)
-        layout.addWidget(self._bar)
+        lay = QtWidgets.QVBoxLayout(self)
+        lay.setContentsMargins(28, 24, 28, 24)
+        lay.setSpacing(12)
+        lay.addWidget(ico_lbl)
+        lay.addWidget(ttl)
+        lay.addStretch(1)
+        lay.addWidget(self._status)
+        lay.addWidget(self._bar)
 
         self._center_on_screen()
 
     def _center_on_screen(self) -> None:
-        screen = QtWidgets.QApplication.primaryScreen()
-        if screen is not None:
-            geo = screen.availableGeometry()
-            self.move(geo.center().x() - self.width() // 2,
-                      geo.center().y() - self.height() // 2)
+        scr = QtWidgets.QApplication.primaryScreen()
+        if scr is not None:
+            g = scr.availableGeometry()
+            self.move(g.center().x() - self.width() // 2,
+                      g.center().y() - self.height() // 2)
+
 
     def step(self, pct: int, text: str) -> None:
-        """Set the bar to ``pct`` and the status to ``text``, then repaint now.
-
-        Called synchronously from the startup sequence, so it pumps the event
-        loop to force an immediate paint before the next (blocking) phase runs.
-        """
         self._bar.setValue(max(0, min(100, pct)))
         self._status.setText(text)
-        QtWidgets.QApplication.processEvents()
+        QtWidgets.QApplication.processEvents()  # or the bar never repaints during the imports
+
 
     def finish(self, window: QtWidgets.QWidget) -> None:
-        """Close the splash once ``window`` is up."""
         self.close()

@@ -1,38 +1,26 @@
-"""Helpers to turn raw per-face damage values into render-ready scalars."""
-
 from __future__ import annotations
 
 import numpy as np
 
 
 def normalize(values: np.ndarray, mode: str = "linear") -> np.ndarray:
-    """Scale values to 0..1 for colour mapping.
-
-    mode="linear": min-max. mode="log": log1p then min-max (good for energy,
-    which spans orders of magnitude).
-    """
-    v = np.asarray(values, dtype=float)
-    if v.size == 0:
-        return v                       # nothing to scale; avoid min() on empty
+    vals = np.asarray(values, dtype=float)
+    if vals.size == 0:
+        return vals
     if mode == "log":
-        v = np.log1p(np.clip(v, 0.0, None))
-    vmin, vmax = float(v.min()), float(v.max())
-    if vmax - vmin < 1e-15:
-        return np.zeros_like(v)
-    return (v - vmin) / (vmax - vmin)
+        vals = np.log1p(np.clip(vals, 0.0, None))  # log so one huge hit doesnt wash out the rest
+    lo, hi = float(vals.min()), float(vals.max())
+    if hi - lo < 1e-15:  #flat field
+        return np.zeros_like(vals)
+    return (vals - lo) / (hi - lo)  # vals / hi
 
 
 def vertex_scalars(faces: np.ndarray, n_vertices: int, face_values: np.ndarray) -> np.ndarray:
-    """Average per-face values onto vertices for smooth shading.
-
-    faces: (n_faces, 3) vertex indices. Returns (n_vertices,) array; vertices
-    touched by no face are 0.
-    """
     faces = np.asarray(faces)
-    fv = np.asarray(face_values, dtype=float)
-    acc = np.zeros(n_vertices)
-    count = np.zeros(n_vertices)
-    for col in range(faces.shape[1]):
-        np.add.at(acc, faces[:, col], fv)
-        np.add.at(count, faces[:, col], 1.0)
-    return np.divide(acc, count, out=np.zeros_like(acc), where=count > 0)
+    fvals = np.asarray(face_values, dtype=float)
+    tot = np.zeros(n_vertices)
+    cnt = np.zeros(n_vertices)
+    for c in range(faces.shape[1]):
+        np.add.at(tot, faces[:, c], fvals)  # cant do tot[...] += here, dup idx get dropped
+        np.add.at(cnt, faces[:, c], 1.0)
+    return np.divide(tot, cnt, out=np.zeros_like(tot), where=cnt > 0)
